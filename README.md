@@ -38,28 +38,44 @@ The service listens at `http://127.0.0.1:5041`.
 
 ## Headlines
 
-`GET /api/headlines` takes a comma-separated `topics` query parameter. The feeds are merged into one list and sorted by `published`, newest first. Headlines with no date sort last.
+`GET /api/headlines` takes these query parameters:
+
+| Parameter | Required | Description |
+|---|---|---|
+| `topics` | Yes | Comma-separated topic names from the table above |
+| `limit` | No | How many headlines to return, 1 to 100. Defaults to 10 |
+
+The feeds are merged into one list and sorted by `published`, newest first. Headlines with no date sort last.
 
 ```bash
-curl "http://127.0.0.1:5041/api/headlines?topics=tech,science"
+curl "http://127.0.0.1:5041/api/headlines?topics=tech,science&limit=5"
 ```
 
-Each item looks like:
+The response looks like:
 
 ```json
 {
-  "title": "Could hackers take control of your car?",
-  "link": "https://www.bbc.co.uk/news/articles/cm98x37pn9z2o",
-  "summary": "...",
-  "published": "2026-12-02T00:49:42+00:00",
-  "source": "BBC",
-  "topic": "tech"
+  "failed": [],
+  "headlines": [
+    {
+      "title": "Could hackers take control of your car?",
+      "link": "https://www.bbc.co.uk/news/articles/cm98x37pn9z2o",
+      "summary": "...",
+      "published": "2026-12-02T00:49:42+00:00",
+      "source": "BBC",
+      "topic": "tech"
+    }
+  ],
 }
 ```
 
-`published` is an ISO 8601 UTC timestamp, or `null` when the feed item has no date.
+`published` is an ISO 8601 UTC timestamp, or `null` when the feed item has no date. `summary` is plain text, with any HTML from the feed removed.
 
-If a requested feed cannot be read, that topic is left out of the list. The other topics are still returned.
+If a requested feed cannot be read, its topic is listed in `failed` and left out of `headlines`. The other topics are still returned.
+
+### Caching
+
+Each feed is cached in memory for 10 minutes. Requests in that window reuse the cached headlines instead of fetching the feed again. Failed fetches are not cached, so the next request tries again.
 
 ## Health
 
@@ -77,3 +93,12 @@ Errors return `{"error": "..."}`.
 |---|---|
 | 400 | `topics` is missing or empty |
 | 400 | A topic name is not in the table above |
+| 400 | `limit` is not a whole number from 1 to 100 |
+
+## Test script
+
+With the server running, `test_headlines_service.py` calls `/health`, `/api/topics`, and `/api/headlines?topics=tech,world_news&limit=5`. It prints each request URL, status code, and JSON response, and exits with a non-zero status if a request fails.
+
+```bash
+python test_headlines_service.py
+```
